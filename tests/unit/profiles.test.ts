@@ -46,7 +46,7 @@ describe("profile selection and isolation", () => {
     vi.stubEnv("NEXT_PUBLIC_EDU_MAP_PROFILE", "incheon");
     vi.resetModules();
     const { readFile } = await import("node:fs/promises");
-    const { loadBundle, assertBundle } = await import("../../src/lib/data/load");
+    const { loadBundle, loadIncheonHistory, assertBundle } = await import("../../src/lib/data/load");
     const fetchImpl = vi.fn(async (url: string) => {
       expect(url.startsWith("/data/incheon/")).toBe(true);
       return new Response(await readFile(path.join(process.cwd(), "public", url), "utf8"));
@@ -58,12 +58,10 @@ describe("profile selection and isolation", () => {
     expect(bundle.closedSchools).toBeNull();
     expect(bundle.series).toEqual({});
     expect(bundle.neighbors.features).toEqual([]);
-    expect(fetchImpl).toHaveBeenCalledTimes(13);
-    expect(bundle.incheonHistory?.years).toEqual([2022, 2023, 2024, 2025, 2026]);
-    // history.json is fetched in the same stage as the indicator files with the
-    // default cache policy (code review #6); a failure hides the trends panel
-    // instead of rejecting the bundle.
-    expect(fetchImpl).toHaveBeenCalledWith("/data/incheon/history.json");
+    // history.json is not among them: the 추세 tab loads it on its own (audit 2026-12-16).
+    expect(fetchImpl).toHaveBeenCalledTimes(12);
+    expect((await loadIncheonHistory(fetchImpl)).years).toEqual([2022, 2023, 2024, 2025, 2026]);
+    expect(fetchImpl).toHaveBeenLastCalledWith("/data/incheon/history.json");
     const { fitOverview } = await import("../../src/components/map/camera");
     const { unionBbox } = await import("../../src/lib/geo/geo");
     const { WebMercatorViewport } = await import("@deck.gl/core");

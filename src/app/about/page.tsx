@@ -75,7 +75,7 @@ export default function AboutPage() {
               <ul className={styles.indicatorList}>
                 {indicatorLabels.map((label) => <li key={label}>{label}</li>)}
               </ul>
-              <p className={styles.smallNote}>소규모학교는 이 지도의 자체 기준인 학생수 60명 이하로 집계합니다. 본교 수에는 분교장과 폐교를 포함하지 않습니다.</p>
+              <p className={styles.smallNote}>소규모학교는 이 지도의 자체 기준인 학생수 60명 이하로 집계합니다. 본교 수에는 분교장과 폐교를 포함하지 않습니다. {incheonProfile.excludedSchools}</p>
             </article>
 
             <article className={styles.card}>

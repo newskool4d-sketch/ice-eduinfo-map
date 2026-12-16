@@ -22,6 +22,8 @@ export const incheonProfile: RegionProfile = {
     { code: "28290", name: "검단구" }, { code: "28710", name: "강화군" },
     { code: "28720", name: "옹진군" },
   ],
+  // Scope: workspace docs/planning/incheon-v1/01-scope.md.
+  excludedSchools: "초·중·고·특수학교만 담았습니다. 각종학교, 방송통신중·고등학교, 유치원, 외국교육기관, 학력인정 평생교육시설은 학교 목록과 합계에 들어 있지 않습니다.",
   boundary: { sidoCode: "28", neighborSidoCodes: [], geographyVersion: "incheon-2026-07-01" },
   buildings: {
     // public/data/incheon/regions.geojson; includes Baengnyeong and all offshore islands.

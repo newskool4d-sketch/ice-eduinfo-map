@@ -14,7 +14,7 @@ import { issueById } from "@/lib/issues/registry";
 import { buildIssueModel } from "@/lib/issues/model";
 import SchoolExplorer from "@/components/panels/SchoolExplorer";
 import { filterSchools, type SchoolFilters } from "@/lib/schools/filter";
-import { hasCoordinates } from "@/lib/schools/types";
+import { hasCoordinates, type School } from "@/lib/schools/types";
 import MapShell from "@/components/map/MapShell";
 import Footer from "@/components/panels/Footer";
 import { chartValueText } from "@/lib/schools/chart";
@@ -22,7 +22,7 @@ import { buildMapMetric } from "@/lib/mapMetrics";
 import RegionList from "@/components/panels/RegionList";
 import RegionPanel from "@/components/panels/RegionPanel";
 import TopBar from "@/components/panels/TopBar";
-import { DataProvider, useData, useRetry } from "@/lib/data/DataProvider";
+import { DataProvider, useData, useIncheonHistory, useRetry } from "@/lib/data/DataProvider";
 import type { DataBundle } from "@/lib/data/types";
 import { REGION_UNIT, type RegionCode } from "@/lib/geo/regions";
 import { indicatorById } from "@/lib/indicators/registry";
@@ -38,12 +38,9 @@ function CenteredMessage({ children }: { children: ReactNode }) {
 }
 
 /**
- * Task 6, Section A.5 — DataProvider's error state: shows the underlying
- * cause (load.ts's fetchJson throws e.g. "loadBundle: failed to fetch
- * /data/regions.geojson (HTTP 404)" — filename + HTTP status already
- * embedded in the message for the common "file missing/renamed" case) and a
- * "다시 시도" button that re-runs the SAME load from scratch via
- * DataProvider's useRetry().
+ * Task 6, Section A.5 — DataProvider's error state: the message load.ts wrote for
+ * visitors (the failing file and HTTP status are in the console) and a "다시 시도"
+ * button that re-runs the SAME load from scratch via DataProvider's useRetry().
  */
 function DataErrorMessage({ error }: { error: string }) {
   const retry = useRetry();
@@ -58,6 +55,19 @@ function DataErrorMessage({ error }: { error: string }) {
       >
         다시 시도
       </button>
+    </div>
+  );
+}
+
+/** The 추세 tab. Its data loads separately, so the tab can be open before (or without) it. */
+function TrendsTab({ school, currentRegionName }: { school: School | null; currentRegionName?: string }) {
+  const { state, retry } = useIncheonHistory();
+  if (state.status === "ready") return <IncheonTrends data={state.history} school={school} currentRegionName={currentRegionName} />;
+  if (state.status === "loading") return <p role="status" className="py-8 text-sm text-ink-muted">추세 자료 불러오는 중…</p>;
+  return (
+    <div role="alert" className="space-y-3 text-sm">
+      <p>추세 자료를 불러오지 못했습니다. 지도와 다른 통계는 계속 볼 수 있습니다.</p>
+      <button type="button" className="min-h-11 rounded border border-line px-3" onClick={retry}>다시 시도</button>
     </div>
   );
 }
@@ -399,11 +409,10 @@ function DashboardInner({
                 selectedSchool={selectedSchool}
                 onSelect={selectSchool}
                 onStatistics={showStatistics}
-                onTrends={isIncheon && bundle.incheonHistory ? () => setTab("trends") : undefined}
+                onTrends={isIncheon ? () => setTab("trends") : undefined}
               />
             ) : tab === "trends" ? (
-              bundle.incheonHistory && <IncheonTrends
-                data={bundle.incheonHistory}
+              <TrendsTab
                 school={selectedSchool}
                 currentRegionName={bundle.regions.features.find(f => f.properties.code === regionCode)?.properties.name}
               />

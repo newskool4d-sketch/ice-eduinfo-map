@@ -96,3 +96,20 @@ test("the legend headline names the selected district", async ({ page }) => {
   await ready(page);
   await expect(page.locator(".ice-legend-total")).toHaveText(/^인천 전체 /);
 });
+
+test("a search without results names the school types the map leaves out", async ({ page }) => {
+  await page.goto("/?scene=flat");
+  await ready(page);
+  await page.getByRole("searchbox", { name: "학교명 검색" }).fill("인천청담고등학교");
+  await expect(page.getByText("검색 조건에 맞는 학교가 없습니다.")).toBeVisible();
+  await expect(page.getByRole("tabpanel").getByText(/각종학교, 방송통신중·고등학교/)).toBeVisible();
+});
+
+test("an unknown address gets a Korean page with a way back", async ({ page }) => {
+  const response = await page.goto("/no-such-page");
+  expect(response!.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "페이지를 찾을 수 없습니다" })).toBeVisible();
+  // Under the Jeonbuk profile requireIncheon() skips the rest, as in every spec here.
+  await page.getByRole("link", { name: /지도로 돌아가기/ }).click();
+  await ready(page);
+});

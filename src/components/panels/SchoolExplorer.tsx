@@ -246,9 +246,10 @@ export default function SchoolExplorer({
         </button>
       </div>
       {schools.length === 0 ? (
-        <p className="py-8 text-center text-sm text-ink-muted">
-          검색 조건에 맞는 학교가 없습니다.
-        </p>
+        <div className="space-y-2 py-8 text-center text-sm text-ink-muted">
+          <p>검색 조건에 맞는 학교가 없습니다.</p>
+          {ACTIVE_PROFILE.excludedSchools && <p className="text-xs">이 지도는 {ACTIVE_PROFILE.excludedSchools}</p>}
+        </div>
       ) : (
         <ul className="ice-school-list space-y-1" aria-label="학교 목록">
           {schools.map((school) => (

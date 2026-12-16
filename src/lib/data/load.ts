@@ -8,6 +8,7 @@ import { isRegionCode, PROVINCE_CODE, REGION_CODES, REGION_UNIT } from "../geo/r
 import { INDICATORS } from "../indicators/registry";
 import type { IndicatorFile, Manifest, SeriesFile } from "../indicators/types";
 import type { SchoolsFile } from "../schools/types";
+import type { IncheonHistory } from "./incheonHistory";
 import { valueMap } from "../stats";
 import type { DataBundle, NeighborsFeatureCollection, RegionsFeatureCollection } from "./types";
 
@@ -18,12 +19,27 @@ import type { DataBundle, NeighborsFeatureCollection, RegionsFeatureCollection }
 // strings without fighting the DOM lib's URL|RequestInfo union.
 type FetchImpl = (url: string, init?: RequestInit) => Promise<Response>;
 
+/** What a visitor sees when a file cannot be fetched; the file name and status go to the console. */
+const FETCH_FAILED = "인터넷 연결을 확인한 뒤 다시 시도해 주세요.";
+
 async function fetchJson<T>(fetchImpl: FetchImpl, url: string): Promise<T> {
-  const res = await fetchImpl(url);
-  if (!res.ok) {
-    throw new Error(`loadBundle: failed to fetch ${url} (HTTP ${res.status})`);
+  try {
+    const res = await fetchImpl(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as T;
+  } catch (error) {
+    console.error(`loadBundle: failed to fetch ${url}`, error);
+    throw new Error(FETCH_FAILED);
   }
-  return (await res.json()) as T;
+}
+
+/**
+ * history.json (Incheon only) backs the 추세 tab. It is the largest asset and nothing
+ * on the map needs it, so it is not part of the bundle: while it was, a slow response
+ * held back the whole dashboard (audit 2026-12-16: 8 s late -> the map 7 s late).
+ */
+export function loadIncheonHistory(fetchImpl: FetchImpl = fetch): Promise<IncheonHistory> {
+  return fetchJson<IncheonHistory>(fetchImpl, `${ACTIVE_PROFILE.files.publicDataUrl}/history.json`);
 }
 
 /**
@@ -87,24 +103,11 @@ export async function loadBundle(fetchImpl: FetchImpl = fetch): Promise<DataBund
 
   const seriesIds = (ACTIVE_PROFILE.capabilities.historicalTrends ? INDICATORS : []).filter((d) => d.aggregate.kind !== "external").map((d) => d.id);
 
-  // history.json (Incheon only) backs the optional 2022–2026 trends panel. It is
-  // the largest asset (~1.7 MB), so it is fetched alongside the indicator files
-  // rather than as a third sequential stage, and a failure must not take the
-  // whole dashboard down: Dashboard renders IncheonTrends only when the bundle
-  // carries incheonHistory, so a missing file simply hides the panel.
-  const historyPromise: Promise<import("./incheonHistory").IncheonHistory | undefined> = ACTIVE_PROFILE.id === "incheon"
-    ? fetchJson<import("./incheonHistory").IncheonHistory>(fetchImpl, dataUrl("history.json")).catch((error: unknown) => {
-        console.error("loadBundle: history.json 을 불러오지 못해 추세 패널을 숨깁니다.", error);
-        return undefined;
-      })
-    : Promise.resolve(undefined);
-
-  const [indicatorFiles, seriesFiles, incheonHistory] = await Promise.all([
+  const [indicatorFiles, seriesFiles] = await Promise.all([
     Promise.all(
       indicatorIds.map((id) => fetchJson<IndicatorFile>(fetchImpl, dataUrl(`indicators/${id}.json`))),
     ),
     Promise.all(seriesIds.map((id) => fetchJson<SeriesFile>(fetchImpl, dataUrl(`series/${id}.json`)))),
-    historyPromise,
   ]);
 
   const indicators: Record<string, IndicatorFile> = {};
@@ -117,7 +120,7 @@ export async function loadBundle(fetchImpl: FetchImpl = fetch): Promise<DataBund
     series[id] = seriesFiles[i];
   });
 
-  return { regions, neighbors, charset, manifest, schools, closedSchools, indicators, series, ...(incheonHistory ? { incheonHistory } : {}) };
+  return { regions, neighbors, charset, manifest, schools, closedSchools, indicators, series };
 }
 
 /**
