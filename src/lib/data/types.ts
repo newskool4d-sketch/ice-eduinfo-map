@@ -23,7 +23,6 @@ export type NeighborsFeatureCollection = FeatureCollection<
 >;
 
 export interface DataBundle {
-  incheonHistory?: import("./incheonHistory").IncheonHistory;
   regions: RegionsFeatureCollection;
   neighbors: NeighborsFeatureCollection;
   /**

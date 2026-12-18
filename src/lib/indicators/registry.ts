@@ -317,8 +317,8 @@ const ALL_INDICATORS: IndicatorDef[] = [
  * reading. The 60-student line stays labelled as the map's own criterion (caveat).
  */
 const INCHEON_DESCRIPTIONS: Record<string, string> = {
-  students_total: "초·중·고·특수학교 재학생 수 합계입니다(분교 포함).",
-  schools_total: "운영 중인 본교 수입니다(분교장 제외).",
+  students_total: "초·중·고·특수학교 재학생 수 합계입니다(분교 포함, 각종학교·방송통신중·고 제외).",
+  schools_total: "운영 중인 초·중·고·특수학교 본교 수입니다(분교장·각종학교·방송통신중·고 제외).",
   classes_total: "전체 학급수입니다(분교 포함). 학급당 학생수와 함께 보면 학급 규모를 비교할 수 있습니다.",
   students_per_class: "학생수를 학급수로 나눈 값입니다. 인천 평균과 비교할 수 있습니다.",
   teachers_total: "재직 교원 총수입니다. 교원 1인당 학생수와 함께 보면 지역별 교원 배치를 비교할 수 있습니다.",

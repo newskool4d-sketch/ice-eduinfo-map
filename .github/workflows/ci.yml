@@ -155,8 +155,11 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
+      # The arguments are path patterns: "e2e/incheon-" takes every incheon-*.spec.ts,
+      # so a new one cannot be left out the way incheon-panel and incheon-display were
+      # (audit 2026-12-16).
       - name: Run Incheon e2e tests
-        run: npx playwright test e2e/incheon-trends.spec.ts e2e/touch-after-school-tap.spec.ts e2e/mobile-optimization.spec.ts
+        run: npx playwright test e2e/incheon- e2e/touch-after-school-tap e2e/mobile-optimization
 
       - name: Upload Playwright report
         if: failure()

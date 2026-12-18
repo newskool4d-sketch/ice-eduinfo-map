@@ -26,6 +26,8 @@ export interface RegionProfile {
   /** Name of the map regions in UI text, e.g. "시군" (default) or "군·구". */
   regionUnit?: string;
   regions: readonly RegionEntry[];
+  /** Sentence naming the school types left out of the list and every total; shown where a visitor would miss them. */
+  excludedSchools?: string;
   boundary: {
     sidoCode: string;
     neighborSidoCodes: readonly string[];

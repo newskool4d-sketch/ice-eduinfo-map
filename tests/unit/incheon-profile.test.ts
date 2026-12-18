@@ -17,14 +17,26 @@ const fromDisk = (override?: (url: string) => Response | undefined) => vi.fn(asy
   override?.(url) ?? new Response(await readFile(path.join(process.cwd(), "public", url), "utf8")));
 
 describe("Incheon profile failure paths and wording", () => {
-  it("hides only the trends panel when history.json fails", async () => {
+  it("loads the bundle without history.json, whose failure only concerns the trends", async () => {
     await incheon();
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { loadBundle, assertBundle } = await import("../../src/lib/data/load");
-    const bundle = await loadBundle(fromDisk((url) => url.endsWith("/history.json") ? new Response("", { status: 404 }) : undefined));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { loadBundle, loadIncheonHistory, assertBundle } = await import("../../src/lib/data/load");
+    const failing = fromDisk((url) => url.endsWith("/history.json") ? new Response("", { status: 404 }) : undefined);
+    const bundle = await loadBundle(failing);
     assertBundle(bundle);
-    expect(bundle.incheonHistory).toBeUndefined();
     expect(bundle.schools.schools.length).toBeGreaterThan(0);
+    expect(failing.mock.calls.some(([url]) => url.endsWith("/history.json"))).toBe(false);
+    expect(error).not.toHaveBeenCalled();
+    await expect(loadIncheonHistory(failing)).rejects.toThrow("다시 시도해 주세요");
+  });
+
+  it("keeps file names and HTTP codes out of the visitor's message", async () => {
+    await incheon();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { loadBundle } = await import("../../src/lib/data/load");
+    const failing = fromDisk((url) => url.endsWith("/schools.json") ? new Response("", { status: 503 }) : undefined);
+    await expect(loadBundle(failing)).rejects.toThrow(/^인터넷 연결을 확인한 뒤 다시 시도해 주세요\.$/);
+    expect(error.mock.calls[0].map(String).join(" ")).toMatch(/schools\.json.*HTTP 503/);
   });
 
   it("shows the temporary message, not developer detail, for a stale manifest", async () => {

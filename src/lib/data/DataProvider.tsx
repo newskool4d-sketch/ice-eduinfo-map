@@ -1,9 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { splitRegionIslands } from "../geo/geo";
-import { assertBundle, loadBundle } from "./load";
+import { ACTIVE_PROFILE } from "../profiles";
+import type { IncheonHistory } from "./incheonHistory";
+import { assertBundle, loadBundle, loadIncheonHistory } from "./load";
 import type { EnrichedDataBundle } from "./types";
 
 type DataState =
@@ -14,6 +16,33 @@ type DataState =
 const DataContext = createContext<DataState>({ status: "loading" });
 /** Re-triggers the load effect below (see DataProvider's `retryTick` state) — a no-op default so useRetry() is always safely callable even outside a real DataProvider (e.g. a test rendering a consumer in isolation). */
 const RetryContext = createContext<() => void>(() => {});
+
+type HistoryState =
+  | { status: "loading" }
+  | { status: "ready"; history: IncheonHistory }
+  | { status: "error" };
+const HistoryContext = createContext<{ state: HistoryState; retry: () => void }>({ state: { status: "loading" }, retry: () => {} });
+
+/** Incheon's trend data, loaded beside the bundle so that neither waits for nor fails with the other. */
+function HistoryProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<HistoryState>({ status: "loading" });
+  const [retryTick, setRetryTick] = useState(0);
+  const retry = useCallback(() => {
+    setState({ status: "loading" });
+    setRetryTick((n) => n + 1);
+  }, []);
+  useEffect(() => {
+    if (ACTIVE_PROFILE.id !== "incheon") return;
+    let cancelled = false;
+    loadIncheonHistory().then(
+      (history) => { if (!cancelled) setState({ status: "ready", history }); },
+      () => { if (!cancelled) setState({ status: "error" }); }, // load.ts has logged the cause
+    );
+    return () => { cancelled = true; };
+  }, [retryTick]);
+  const value = useMemo(() => ({ state, retry }), [state, retry]);
+  return <HistoryContext.Provider value={value}>{children}</HistoryContext.Provider>;
+}
 
 /**
  * Loads the whole dashboard's data bundle once on mount (via loadBundle +
@@ -74,7 +103,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   return (
     <DataContext.Provider value={state}>
-      <RetryContext.Provider value={retry}>{children}</RetryContext.Provider>
+      <RetryContext.Provider value={retry}><HistoryProvider>{children}</HistoryProvider></RetryContext.Provider>
     </DataContext.Provider>
   );
 }
@@ -87,6 +116,11 @@ export function useData(): DataState {
 /** Re-attempts DataProvider's load from scratch (Task 6, Section A.5 — the error UI's "다시 시도" button). Safe to call unconditionally; a no-op outside a real DataProvider. */
 export function useRetry(): () => void {
   return useContext(RetryContext);
+}
+
+/** Incheon's trend data with its own load state and retry (the 추세 tab). Stays "loading" on other profiles. */
+export function useIncheonHistory() {
+  return useContext(HistoryContext);
 }
 
 /** The loaded (and Section-C.1-enriched) bundle. Throws if called before status is 'ready' — callers must gate on useData().status first (or only render this subtree once ready, as Dashboard.tsx does). */
