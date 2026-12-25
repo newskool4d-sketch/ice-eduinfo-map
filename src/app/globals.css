@@ -10,6 +10,10 @@
 .basemap-status button { min-height:44px; margin-top:4px; color:var(--color-accent-text); text-decoration:underline; font-weight:600; }
 @import "./incheon.css";
 
+/* deck.gl measures its widgets and the tooltip from this box. Left in the page flow it lay
+   below the map, and every tooltip was drawn one map height too high: out of sight. */
+#school-map .deck-widgets-root { position:absolute; inset:0; pointer-events:none; }
+
 /* 라이트 테마 토큰 — src/lib/theme.ts 의 THEME 와 값이 같아야 한다
    (tests/unit/theme.test.ts 가 검사). Tailwind v4 는 이 변수들로
    bg-paper / text-ink / text-ink-muted / border-line / bg-surface /

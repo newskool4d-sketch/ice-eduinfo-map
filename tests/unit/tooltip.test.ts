@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PickingInfo } from "@deck.gl/core";
 
-import { makeTooltip, tooltipStyle } from "@/components/map/tooltip";
+import { makeTooltip, placeTooltip, tooltipStyle } from "@/components/map/tooltip";
 import { THEME } from "@/lib/theme";
 
 function infoFor(code: string | undefined): PickingInfo {
@@ -64,5 +64,22 @@ describe("makeTooltip", () => {
   it("offers the Incheon dark card and large text without changing the light default", () => {
     expect(tooltipStyle()).toEqual(makeTooltip(() => ["전주시"])(infoFor("52110"))?.style);
     expect(tooltipStyle({ dark: true, large: true })).toMatchObject({ background: "#132b3c", color: "#e8f2f7", fontSize: "15px" });
+  });
+});
+
+describe("placeTooltip", () => {
+  const at = (x: number, y: number, large?: boolean) =>
+    placeTooltip({ x, y, viewport: { width: 1000, height: 800 } as PickingInfo["viewport"] }, large).transform;
+
+  it("opens below the pointer, or above it near the lower edge of the map", () => {
+    expect(at(100, 200)).toBe("translate(clamp(4px, 112px, calc(1000px - 100% - 4px)), 216px)");
+    expect(at(100, 780)).toBe("translate(clamp(4px, 112px, calc(1000px - 100% - 4px)), calc(768px - 100%))");
+    expect(at(100, 630)).toContain("646px");
+    // Large text makes a taller card.
+    expect(at(100, 630, true)).toContain("calc(618px - 100%)");
+  });
+
+  it("leaves deck.gl's own place alone without a viewport", () => {
+    expect(placeTooltip({ x: 1, y: 2, viewport: undefined })).toEqual({});
   });
 });

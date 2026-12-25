@@ -73,7 +73,7 @@ import {
   makeSchoolLabelsLayer,
   type PositionedSchool,
 } from "@/components/map/layers/schoolLayers";
-import { makeSchoolTooltip, makeTooltip, tooltipStyle } from "@/components/map/tooltip";
+import { makeSchoolTooltip, makeTooltip, placeTooltip, tooltipStyle } from "@/components/map/tooltip";
 import MapOverlay, { type MapOverlayItem } from "@/components/map/MapOverlay";
 import { useCamera } from "@/components/map/useCamera";
 import { unionBbox } from "@/lib/geo/geo";
@@ -755,7 +755,11 @@ export default function DeckMap({
   // One card style for every tooltip kind (cluster and resource tooltips used to
   // fall back to deck.gl's own dark default), following the Incheon dark mode and
   // text size.
-  const cardStyle = useMemo(() => tooltipStyle({ dark, large: incheon && textSize === "large" }), [dark, incheon, textSize]);
+  const largeCard = incheon && textSize === "large";
+  const cardStyle = useMemo(() => tooltipStyle({ dark, large: largeCard }), [dark, largeCard]);
+  // A tap opens the school or district itself; the hover event browsers send along with it
+  // would leave a tooltip standing on a phone.
+  const [canHover] = useState(() => window.matchMedia("(hover: hover)").matches);
   // School dots have plain School objects; boundaries have GeoJSON properties.
   const getTooltip = useCallback(
     (info: Parameters<typeof getRegionTooltip>[0]) => {
@@ -768,9 +772,9 @@ export default function DeckMap({
         info.layer?.id === "school-columns"
           ? getSchoolTooltip(info)
           : getRegionTooltip(info);
-      return result && { ...result, style: cardStyle };
+      return result && { ...result, style: { ...cardStyle, ...placeTooltip(info, largeCard) } };
     },
-    [getRegionTooltip, getSchoolTooltip, cardStyle],
+    [getRegionTooltip, getSchoolTooltip, cardStyle, largeCard],
   );
 
   const getCursor = useCallback(
@@ -1437,7 +1441,7 @@ export default function DeckMap({
           touchAction={incheon && scrollableMap && !touchMapMode ? "pan-y" : "none"}
           layers={layers}
           widgets={widgets}
-          getTooltip={getTooltip}
+          getTooltip={canHover ? getTooltip : null}
           getCursor={getCursor}
           onAfterRender={handleAfterRender}
           onClick={handleDeckClick}
