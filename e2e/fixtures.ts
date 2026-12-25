@@ -10,7 +10,21 @@ const PNG_1X1_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 const PNG_1X1 = Buffer.from(PNG_1X1_BASE64, "base64");
 
-/** Stub road tiles so browser tests do not depend on VWorld availability or keys. */
+/** Where the app asks VWorld for buildings (src/lib/buildings/vworld.ts). */
+export const BUILDINGS = "**/api.vworld.kr/req/data**";
+/** VWorld's answer to such a question: a script that calls the function named in the address (src/lib/buildings/frame.ts). */
+export function buildingsAnswer(address: string, features: object[] = []) {
+  const count = String(features.length);
+  const response = features.length
+    ? { status: "OK", record: { total: count, current: count }, page: { total: "1", current: "1", size: "1000" }, result: { featureCollection: { type: "FeatureCollection", features } } }
+    : { status: "NOT_FOUND" };
+  return {
+    contentType: "application/javascript;charset=UTF-8",
+    body: `${new URL(address).searchParams.get("callback")}(${JSON.stringify({ response })})`,
+  };
+}
+
+/** Stub VWorld so browser tests do not depend on its availability or keys. The route added last is asked first. */
 export const test = base.extend<object>({
   page: async ({ page }, use) => {
     await page.route("**/api.vworld.kr/**", (route) =>
@@ -21,9 +35,7 @@ export const test = base.extend<object>({
         body: PNG_1X1,
       }),
     );
-    await page.route("**/api/buildings/**", route => route.fulfill({ json: {
-      type: "FeatureCollection", features: [], metadata: { complete: true, fetchedAt: "2026-09-22T00:00:00Z", source: "test" },
-    } }));
+    await page.route(BUILDINGS, (route) => route.fulfill(buildingsAnswer(route.request().url())));
     // Content-Security-Policy (next.config.ts): a violation fails the test that caused
     // it, so a new outside origin or an inline handler cannot ship unnoticed. Chrome
     // reports every violation as a console error naming the directive.

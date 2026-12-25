@@ -54,6 +54,10 @@ import type { School } from "@/lib/schools/types";
 import { readEmdPref, writeEmdPref } from "@/components/map/emdPref";
 import { CONTROLLER, VIEW_LIMITS } from "@/components/map/camera";
 import { makeBuildingLayer } from "./layers/buildingLayer";
+import { askInFrame } from "@/lib/buildings/frame";
+import { buildingSource } from "@/lib/buildings/vworld";
+import { SITE_URL, VWORLD_KEY } from "@/lib/site";
+import { afterFilterUpdate } from "@/lib/state/filterHistory";
 import { buildingsActive, scenePitch } from "./scene";
 import { useScene } from "./useScene";
 import {
@@ -70,7 +74,7 @@ import {
   makeSchoolLabelsLayer,
   type PositionedSchool,
 } from "@/components/map/layers/schoolLayers";
-import { makeSchoolTooltip, makeTooltip, tooltipStyle } from "@/components/map/tooltip";
+import { makeSchoolTooltip, makeTooltip, placeTooltip, tooltipStyle } from "@/components/map/tooltip";
 import MapOverlay, { type MapOverlayItem } from "@/components/map/MapOverlay";
 import { useCamera } from "@/components/map/useCamera";
 import { unionBbox } from "@/lib/geo/geo";
@@ -151,12 +155,13 @@ function recordE2eEvent(event: JbmapEvent) {
   (window.__jbmap.events ??= []).push(event);
 }
 
-// NEXT_PUBLIC_* vars are inlined into the client bundle at build time, so
-// this never changes at runtime — no point re-reading it per render. Empty
-// string (Next.js's own behavior for an unset NEXT_PUBLIC_* var at runtime,
-// vs. simply undefined at build time) is treated the same as "no key" by
-// every `VWORLD_KEY &&` gate below.
-const VWORLD_KEY = process.env.NEXT_PUBLIC_VWORLD_KEY;
+/**
+ * The visitor's browser asks VWorld for the buildings, as it does for the basemap. Our
+ * server used to (/api/buildings), but on 2026-12-24 the upstream project found VWorld
+ * refusing the servers of newly made Vercel deployments (docs/INCHEON_BUILDINGS.md).
+ * Without a key there are no buildings.
+ */
+const BUILDINGS = VWORLD_KEY ? buildingSource({ key: VWORLD_KEY, domain: SITE_URL, ask: askInFrame }) : null;
 
 /** Task C — shown under the "배경 지도" MapOverlay control while the basemap is not `off`. No "기준일" word, no date string — those two specifically break e2e/closed-schools.spec.ts's footer-source assertions and tests/components/Footer.test.tsx's 기준일 count (see task-C-brief.md). */
 const BASEMAP_ATTRIBUTION = "배경지도 © 국토교통부 브이월드(VWorld)";
@@ -751,7 +756,11 @@ export default function DeckMap({
   // One card style for every tooltip kind (cluster and resource tooltips used to
   // fall back to deck.gl's own dark default), following the Incheon dark mode and
   // text size.
-  const cardStyle = useMemo(() => tooltipStyle({ dark, large: incheon && textSize === "large" }), [dark, incheon, textSize]);
+  const largeCard = incheon && textSize === "large";
+  const cardStyle = useMemo(() => tooltipStyle({ dark, large: largeCard }), [dark, largeCard]);
+  // A tap opens the school or district itself; the hover event browsers send along with it
+  // would leave a tooltip standing on a phone.
+  const [canHover] = useState(() => window.matchMedia("(hover: hover)").matches);
   // School dots have plain School objects; boundaries have GeoJSON properties.
   const getTooltip = useCallback(
     (info: Parameters<typeof getRegionTooltip>[0]) => {
@@ -764,9 +773,9 @@ export default function DeckMap({
         info.layer?.id === "school-columns"
           ? getSchoolTooltip(info)
           : getRegionTooltip(info);
-      return result && { ...result, style: cardStyle };
+      return result && { ...result, style: { ...cardStyle, ...placeTooltip(info, largeCard) } };
     },
-    [getRegionTooltip, getSchoolTooltip, cardStyle],
+    [getRegionTooltip, getSchoolTooltip, cardStyle, largeCard],
   );
 
   const getCursor = useCallback(
@@ -943,7 +952,7 @@ export default function DeckMap({
         { value: "dots", label: "점" },
       ],
       onChange: (value) => {
-        void setSchoolChart(value as "auto" | "columns" | "dots");
+        afterFilterUpdate(() => { void setSchoolChart(value as "auto" | "columns" | "dots"); });
       },
     });
     items.push({
@@ -1008,11 +1017,12 @@ export default function DeckMap({
   const emdFc = useEmdBoundaries(selectedCode, emdEnabled);
 
   const buildingsVisible =
-    buildingsEnabled && buildingsActive(scene, zoom, mobile);
+    buildingsEnabled && BUILDINGS !== null && buildingsActive(scene, zoom, mobile);
   const buildingLayer = useMemo(
     () =>
-      buildingsVisible
+      buildingsVisible && BUILDINGS
         ? makeBuildingLayer({
+            source: BUILDINGS,
             mobile,
             issueActive: !!issueModel,
             retry: buildingRetry,
@@ -1432,7 +1442,7 @@ export default function DeckMap({
           touchAction={incheon && scrollableMap && !touchMapMode ? "pan-y" : "none"}
           layers={layers}
           widgets={widgets}
-          getTooltip={getTooltip}
+          getTooltip={canHover ? getTooltip : null}
           getCursor={getCursor}
           onAfterRender={handleAfterRender}
           onClick={handleDeckClick}
@@ -1526,7 +1536,7 @@ export default function DeckMap({
             <button type="button" onClick={() => setBasemapRetry((n) => n + 1)}>배경지도 다시 불러오기</button>
           </div>
         )}
-        {scene === "city" && (
+        {scene === "city" && BUILDINGS && (
           <div
             className="max-w-full rounded border border-line bg-surface/90 px-2 py-1 text-[10px] text-ink-muted"
             role="status"

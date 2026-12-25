@@ -11,6 +11,18 @@
 - 건물 조회 시각은 원천 자료의 갱신일이 아니다. 요청 실패 시 기본 지도와 학교 검색을 유지하며 재시도할 수 있다.
 - 작은 화면에서 설정과 안내가 길어지면 해당 영역을 스크롤해 재시도 버튼까지 접근할 수 있다.
 
+## 건물 자료를 받는 방법(2026-12-25 변경)
+
+방문자의 브라우저가 브이월드에 직접 묻는다(`src/lib/buildings/vworld.ts`, `frame.ts`). 이전에는 서버의 `/api/buildings/v1/16/{x}/{y}`가 대신 물었다.
+
+- **바꾼 이유:** 참고 저장소 `taehyeonglim/jb-edu-map`이 2026-12-24에 확인한 바로는, 새로 만든 Vercel 배포에서 브이월드가 서버의 연결을 거절했다(같은 코드로 타일 6개 중 0개, 10월에 만든 배포는 6개 중 6개). 이 지도도 새로 배포하면 건물이 사라질 수 있다. 2026-12-18에 만든 운영 배포는 12월 25일에도 정상이었다(타일 1개, 캐시 없이 200).
+- **스크립트로 받는 이유:** 브이월드 응답에 CORS 헤더가 없어 `fetch`로 읽을 수 없다(2026-12-25 확인: 데이터 API와 WFS 모두 없음). 공식 파라미터 `callback`을 쓰면 답이 스크립트로 오므로, `sandbox="allow-scripts"`인 보이지 않는 iframe 안에서만 실행하고 글자만 넘겨받아 검사한다. 앱의 화면·저장소·쿠키에는 닿지 못한다.
+- **CSP:** `srcdoc` iframe은 페이지의 정책을 물려받으므로 `next.config.ts`의 `script-src`에 `https://api.vworld.kr`을 넣었다. 다른 사이트를 iframe으로 여는 것은 `default-src 'self'`가 계속 막는다.
+- **완전성:** 전체 페이지 수·건수·중복 ID·도형을 확인하며, 8페이지 또는 전체 20초를 넘으면 실패로 처리하고 일부만 받은 타일은 표시하지 않는다.
+- **기억:** 받은 타일은 페이지가 열려 있는 동안 메모리에만 둔다(모바일 32개·24MiB, 그 밖 64개·64MiB). 브이월드 약관 때문에 기기에는 저장하지 않는다. `재시도`는 받지 못한 타일만 다시 묻는다.
+- **달라진 점:** 응답이 압축되지 않아 받는 양이 늘고, 방문자마다 따로 물으므로 브이월드 호출 한도를 더 쓴다. 인천 첫 화면은 평면이라 입체 현황판을 켜고 확대한 경우에만 해당한다. Vercel 방화벽의 `/api/buildings/` 요청 한도와 `BUILDINGS_ENABLED`는 이제 화면의 건물에 영향을 주지 않는다. 건물을 끄려면 `NEXT_PUBLIC_BUILDINGS_ENABLED=false`로 다시 배포한다.
+- **남은 서버 코드:** `src/app/api/buildings`, `src/proxy.ts`, `src/lib/buildings/server.ts`·`transport.ts`는 화면에서 쓰지 않는다. 배포 전에 열려 있던 화면과 `scripts/verify-*.ts`를 위해 남겨 두었으며 삭제 여부는 별도로 결정한다.
+
 ## 지역 범위
 
 `src/lib/profiles/incheon.ts`의 건물 범위는 `public/data/incheon/regions.geojson`에서 계산한 `[124.60979, 37.01811, 126.79367, 37.98431]`이다. 줌 16 기준 한 타일의 여백을 더하며 서버 허용 범위와 지도 표시 범위가 같은 계산을 사용한다.
@@ -22,11 +34,10 @@
 | 변수 | 용도 |
 | --- | --- |
 | `NEXT_PUBLIC_EDU_MAP_PROFILE=incheon` | 인천 클라이언트·서버 프로필 |
-| `NEXT_PUBLIC_VWORLD_KEY` | 브라우저에서 사용하는 배경지도 키 |
-| `VWORLD_BUILDING_KEY` | 서버 데이터 API 인증값 |
-| `VWORLD_BUILDING_DOMAIN` | 해당 키로 승인된 서비스 도메인 |
-| `BUILDINGS_ENABLED=false` | 서버 건물 응답 중지(503, 캐시 없음) |
-| `NEXT_PUBLIC_BUILDINGS_ENABLED=false` | 건물 UI 및 서버 요청 비활성화; 클라이언트 반영에는 재빌드 필요 |
+| `NEXT_PUBLIC_VWORLD_KEY` | 브라우저가 배경지도와 건물을 받을 때 쓰는 키. 없으면 건물과 건물 안내가 나오지 않음 |
+| `NEXT_PUBLIC_SITE_URL` | 건물을 물을 때 `domain`으로 보내는 주소(기본값: 운영 주소) |
+| `NEXT_PUBLIC_BUILDINGS_ENABLED=false` | 건물 UI와 요청 비활성화. 재배포 필요 |
+| `VWORLD_BUILDING_KEY`, `VWORLD_BUILDING_DOMAIN`, `BUILDINGS_ENABLED` | 남은 서버 주소와 검증 스크립트에서만 사용 |
 
 이번 로컬 검증에서는 같은 프로젝트에 이미 등록된 VWorld 키가 데이터 API에서도 인증됨을 확인하고 서버용 변수에 연결했다. 로컬 `.env.local`의 기존 내용은 보존하며, 키 값은 소스·문서·검사 결과에 넣지 않는다. 운영 배포에는 `VWORLD_BUILDING_KEY`를 Secret으로, `VWORLD_BUILDING_DOMAIN`을 Config로 Vercel Production 환경에 등록해야 한다. 환경 변수는 새 배포부터 반영된다.
 
@@ -48,7 +59,9 @@ node --import tsx scripts/verify-incheon-vworld.ts
 
 - `tests/unit/incheon-buildings.test.ts`: 실제 인천 경계·562개 학교 위치 포함, 인천/전북 격리, 서버의 빈 결과·범위·기능 중지 처리.
 - `tests/components/useScene.test.tsx`: 첫 화면, URL 우선순위, 저장값의 지역 분리, 저장소 오류와 기능 중지.
-- 기존 `tests/unit/buildings.test.ts`: 높이·페이지·완전성·요청 취소·캐시·비밀정보 마스킹.
+- 기존 `tests/unit/buildings.test.ts`: 높이·페이지·완전성·요청 취소·캐시·비밀정보 마스킹(서버 경로).
+- `tests/unit/vworld.test.ts`, `tests/components/buildingFrame.test.ts`: 브라우저가 묻는 주소·페이지·기한·메모리 보관, iframe의 권한과 응답 검사.
+- `e2e/incheon-explore.spec.ts`: 서버를 거치지 않고 건물이 표시되는지, 실패한 타일만 다시 묻는지. CSP 위반이 생기면 실패한다.
 - 실제 브라우저 검사는 모의응답 검사와 구분한다. 모바일 화면 크기 검사로 실제 모바일 기기 성능을 보증하지 않는다.
 
 2026-09-24 로컬 검증: 전체 855개, 최종 설정 화면 보완 후 대상 23개, 전북 모의응답 브라우저 2개 검사 통과. 인천 실제 자료의 본토·도서 10회 이동, 390px·320px, 3종 화면 구성, 학교 선택·지표 변경·오류 재시도를 확인했다. TypeScript·변경 파일 lint·인천 production build가 통과했으며 production 로컬 실행에서도 실제 건물을 확인했다. 운영 배포는 하지 않았다.

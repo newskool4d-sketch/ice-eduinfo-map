@@ -8,7 +8,10 @@ import type { NextConfig } from "next";
  * - script-src keeps 'unsafe-inline': Next.js inlines its bootstrap and RSC payload,
  *   and layout.tsx inlines the pre-paint display script. A nonce would turn every
  *   static page into a per-request render. `next dev` also needs eval.
- * - api.vworld.kr is the only other origin: basemap tiles, fetched by deck.gl.
+ * - api.vworld.kr is the only other origin: basemap tiles, fetched by deck.gl, and the
+ *   building data, which VWorld only gives other sites as a script. That script runs in a
+ *   closed frame (src/lib/buildings/frame.ts) which inherits this policy, so script-src
+ *   names it too. With 'unsafe-inline' already allowed, this gives injected markup nothing new.
  * - data: is needed for the map widgets' icon masks; blob: is left for deck.gl's
  *   image and worker paths.
  * - frame-ancestors 'none' (with X-Frame-Options for older browsers): the map is
@@ -17,7 +20,7 @@ import type { NextConfig } from "next";
 export function contentSecurityPolicy(dev: boolean): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://api.vworld.kr`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://api.vworld.kr",
     "connect-src 'self' data: blob: https://api.vworld.kr",

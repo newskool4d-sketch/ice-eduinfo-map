@@ -26,6 +26,19 @@ export function tooltipStyle({ dark = false, large = false } = {}): Partial<CSSS
 
 const TOOLTIP_STYLE = tooltipStyle();
 
+/**
+ * Opens the tooltip beside the pointer and inside the map, whose widget box cuts off what
+ * lies outside. deck.gl's own placement is right below the pointer, wherever that ends.
+ * Sideways the browser keeps it in with the tooltip's real width; upwards or downwards is
+ * decided by the height that the longest one needs.
+ */
+export function placeTooltip({ x, y, viewport }: Pick<PickingInfo, "x" | "y" | "viewport">, large = false): Partial<CSSStyleDeclaration> {
+  if (!viewport) return {};
+  const left = `clamp(4px, ${x + 12}px, calc(${viewport.width}px - 100% - 4px))`;
+  const top = viewport.height - y < (large ? 190 : 160) ? `calc(${y - 12}px - 100%)` : `${y + 16}px`;
+  return { transform: `translate(${left}, ${top})` };
+}
+
 const HTML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",

@@ -1,4 +1,4 @@
-import { openPanel, openMapSettings, test, expect } from "./fixtures";
+import { BUILDINGS, buildingsAnswer, openPanel, openMapSettings, test, expect } from "./fixtures";
 import type { WebMercatorViewport } from "@deck.gl/core";
 import type { Page } from "@playwright/test";
 
@@ -14,13 +14,13 @@ test("city tiles are gated, reused, non-pickable and recover from failures", asy
   test.setTimeout(90000);
   let requests = 0;
   let fail = false;
-  await page.route("**/api/buildings/**", async (route) => {
+  await page.route(BUILDINGS, async (route) => {
     requests++;
-    if (fail) return route.fulfill({status:502,body:'{}'});
-    await route.fulfill({json:{type:"FeatureCollection",features:[{
-      type:"Feature",id:"demo",properties:{displayHeight:18,heightSource:"provided"},
+    if (fail) return route.fulfill({status:502});
+    await route.fulfill(buildingsAnswer(route.request().url(),[{
+      type:"Feature",id:"demo",properties:{height:"18",grnd_flr:"6"},
       geometry:{type:"Polygon",coordinates:[[[127.147,35.823],[127.148,35.823],[127.148,35.824],[127.147,35.824],[127.147,35.823]]]},
-    }],metadata:{complete:true,fetchedAt:"2026-09-22T00:00:00Z",source:"test"}}});
+    }]));
   });
   await page.goto("/?scene=city");
   await openPanel(page);
@@ -39,6 +39,8 @@ test("city tiles are gated, reused, non-pickable and recover from failures", asy
   await page.getByRole("radio",{name:"평면",exact:true}).click();
   await expect(page).toHaveURL(/scene=flat/);
   await expect.poll(() => page.evaluate(() => (window.__jbmap!.deck.getViewports()[0] as WebMercatorViewport).pitch)).toBe(0);
+  // The layer goes with the next picture, which a slow computer takes long to draw. Until then it may still ask.
+  await expect.poll(() => page.evaluate(() => (window.__jbmap!.deck as unknown as {layerManager:{getLayers:()=>{id:string}[]}}).layerManager.getLayers().filter(l=>l.id.startsWith("buildings-")).length)).toBe(0);
   const flatRequests=requests;
   await move(page,17,127.15);
   await page.waitForTimeout(300);
@@ -85,7 +87,7 @@ test("city tiles are gated, reused, non-pickable and recover from failures", asy
 test("mobile gates at 16, caps pitch, and remembers explicit flat mode", async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   let requests=0;
-  await page.route("**/api/buildings/**",(route)=>{ requests++; return route.fulfill({json:{type:"FeatureCollection",features:[],metadata:{complete:true,fetchedAt:"2026-09-22T00:00:00Z"}}}); });
+  await page.route(BUILDINGS,(route)=>{ requests++; return route.fulfill(buildingsAnswer(route.request().url())); });
   await page.goto("/?scene=city");
   await openMapSettings(page);
   await expect(page.locator("#school-map")).toHaveAttribute("data-map-ready","true");

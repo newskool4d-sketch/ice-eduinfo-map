@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDelta, formatShare, formatWithUnit, makeLinesOf } from "@/lib/tooltipText";
+import { formatDelta, formatShare, formatWithUnit, makeLinesOf, schoolTooltipLines } from "@/lib/tooltipText";
 import type { IndicatorDef } from "@/lib/indicators/types";
 import { formatInt, formatPercent } from "@/lib/format";
 import { PROVINCE_CODE, REGION_CODES } from "@/lib/geo/regions";
@@ -43,6 +43,17 @@ describe("formatWithUnit", () => {
     const result = formatWithUnit(ratioDef, 12.3);
     expect(result).toBe(formatPercent(12.3));
     expect(result).not.toMatch(/%%/);
+  });
+});
+
+describe("schoolTooltipLines", () => {
+  const school = { name: "가초등학교", level: "elem", regionCode: "52110", students: 1234, classes: 40, studentsPerClass: 30.85, small: false, branch: false } as const;
+  it("names the level and the district in full, then the figures", () => {
+    expect(schoolTooltipLines(school)).toEqual(["가초등학교", "초등학교 · 전주시", "학생 1,234명 · 40학급 · 학급당 30.9명"]);
+  });
+  it("does not turn missing figures into zero, and marks small schools and branches", () => {
+    expect(schoolTooltipLines({ ...school, students: null, classes: null, studentsPerClass: null, small: true, branch: true }).slice(2))
+      .toEqual(["학생수 자료 없음 · 학급수 자료 없음 · 학급당 자료 없음", "소규모학교", "분교장"]);
   });
 });
 

@@ -11,7 +11,7 @@
 import { formatDecimal, formatInt, formatPercent } from "./format";
 import { isRegionCode, REGION_CODES, REGION_UNIT, regionName } from "./geo/regions";
 import { ACTIVE_PROFILE } from "./profiles";
-import { SCHOOL_LEVEL_LABELS } from "./schoolVisuals";
+import { SCHOOL_LEVEL_NAMES } from "./schoolVisuals";
 import type { School } from "./schools/types";
 import { rank, shareOfProvince, vsProvince } from "./stats";
 import type { IndicatorDef } from "./indicators/types";
@@ -100,21 +100,21 @@ export function makeLinesOf({ def, label, map }: LinesOfParams): (code: string) 
 }
 
 /**
- * Builds the school-point hover tooltip's lines: 학교명 / 학교급 /
+ * Builds the school-point hover tooltip's lines: 학교명 / 학교급 · 지역 /
  * 학생수·학급수·학급당 학생수 / 소규모 여부 / 분교장 표시 (per the task
  * brief). The first line renders as the tooltip's bold title (see
  * components/map/tooltip.ts), same convention as `makeLinesOf`'s region
  * tooltip.
  */
 export function schoolTooltipLines(
-  school: Pick<School, "name" | "level" | "students" | "classes" | "studentsPerClass" | "small" | "branch">,
+  school: Pick<School, "name" | "level" | "regionCode" | "students" | "classes" | "studentsPerClass" | "small" | "branch">,
 ): string[] {
   const students = school.students != null ? `학생 ${formatInt(school.students)}명` : "학생수 자료 없음";
   const classes = school.classes != null ? `${formatInt(school.classes)}학급` : "학급수 자료 없음";
   const perClass =
     school.studentsPerClass != null ? `학급당 ${formatDecimal(school.studentsPerClass, 1)}명` : "학급당 자료 없음";
 
-  const lines = [school.name, SCHOOL_LEVEL_LABELS[school.level], `${students} · ${classes} · ${perClass}`];
+  const lines = [school.name, `${SCHOOL_LEVEL_NAMES[school.level]} · ${nameOf(school.regionCode)}`, `${students} · ${classes} · ${perClass}`];
   if (school.small) lines.push("소규모학교");
   if (school.branch) lines.push("분교장");
   return lines;

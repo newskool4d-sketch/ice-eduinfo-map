@@ -35,6 +35,14 @@ export const SCHOOL_LEVEL_LABELS: Record<SchoolLevel, string> = {
   special: "특수",
 };
 
+/** Written out, where the level stands alone (map tooltip, CSV). */
+export const SCHOOL_LEVEL_NAMES: Record<SchoolLevel, string> = {
+  elem: "초등학교",
+  mid: "중학교",
+  high: "고등학교",
+  special: "특수학교",
+};
+
 export const SCHOOL_HEIGHT_MIN_M = 150;
 export const SCHOOL_HEIGHT_MAX_M = 1400;
 

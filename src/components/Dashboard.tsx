@@ -1,7 +1,7 @@
 "use client";
 
 import { parseAsString, useQueryState } from "nuqs";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 import { DesignProvider, takeLegacyDesign, useDesign } from "./design/DesignProvider";
@@ -28,6 +28,7 @@ import { REGION_UNIT, type RegionCode } from "@/lib/geo/regions";
 import { indicatorById } from "@/lib/indicators/registry";
 import { GROUP_LABELS, QUICK_TOPIC_LABELS } from "@/lib/indicators/groups";
 import { MAP_VIEWS, useMapQuery } from "@/lib/state/urlState";
+import { afterFilterUpdate } from "@/lib/state/filterHistory";
 
 function CenteredMessage({ children }: { children: ReactNode }) {
   return (
@@ -101,23 +102,12 @@ function DashboardInner({
     setIssue,
     setIssueMetric,
     issueLevel, compareRegion, zeroEntrants,
+    search: name,
+    schoolLevel: level,
+    setSearch: setName,
+    setSchoolLevel: setLevel,
+    resetFilters,
   } = useMapQuery();
-  const searchScope = issueId ?? "indicators";
-  const [search, setSearch] = useState({
-    scope: searchScope,
-    name: "",
-    level: "all" as SchoolFilters["level"],
-  });
-  const name = search.scope === searchScope ? search.name : "";
-  const level = search.scope === searchScope ? search.level : "all";
-  const setName = (next: string) =>
-    setSearch({ scope: searchScope, name: next, level });
-  const setLevel = (next: SchoolFilters["level"]) =>
-    setSearch((previous) => ({
-      scope: searchScope,
-      name: previous.scope === searchScope ? previous.name : "",
-      level: next,
-    }));
 
   const { state: issueState, retry: retryIssues } = useIssueData(
     !!issueId ||
@@ -150,10 +140,15 @@ function DashboardInner({
     );
   const metricPending = needsFacts && issueState.status !== "ready";
   const [panelOpen, setPanelOpen] = useState(false);
-  const [highlightedSchoolId, setHighlightedSchoolId] = useQueryState(
+  const [highlightedSchoolId, updateHighlightedSchoolId] = useQueryState(
     "school",
     parseAsString.withOptions({ history: "push", shallow: true }),
   );
+  const setHighlightedSchoolId = useCallback((id: string | null, options?: { history: "replace" }) => {
+    const update = () => { void updateHighlightedSchoolId(id, options); };
+    if (options?.history === "replace") update();
+    else afterFilterUpdate(update);
+  }, [updateHighlightedSchoolId]);
   const [collapsed, setCollapsed] = useState(
     isIncheon ? legacyDesign === "night" : !regionCode && tab === "schools" && !highlightedSchoolId,
   );
@@ -199,7 +194,7 @@ function DashboardInner({
   const currentRegion = bundle.regions.features.find((feature) => feature.properties.code === regionCode)?.properties.name ?? "인천 전체";
   useEffect(() => {
     if (highlightedSchoolId && !selectedSchool)
-      void setHighlightedSchoolId(null, { history: "replace" });
+      setHighlightedSchoolId(null, { history: "replace" });
   }, [highlightedSchoolId, selectedSchool, setHighlightedSchoolId]);
 
   useEffect(() => {
@@ -263,8 +258,8 @@ function DashboardInner({
       setPanelOpen(false);
   };
   const changeFilters = (filters: SchoolFilters) => {
-    setName(filters.name);
-    setLevel(filters.level);
+    if (filters.name !== name) setName(filters.name);
+    if (filters.level !== level) setLevel(filters.level);
     if (filters.regionCode !== regionCode)
       setRegion(filters.regionCode as RegionCode | null);
   };
@@ -405,6 +400,9 @@ function DashboardInner({
                 schools={filteredSchools}
                 filters={{ name, level, regionCode }}
                 onFilters={changeFilters}
+                onReset={resetFilters}
+                file={bundle.schools}
+                issueTitle={issueModel?.title}
                 selectedSchoolId={highlightedSchoolId}
                 selectedSchool={selectedSchool}
                 onSelect={selectSchool}
