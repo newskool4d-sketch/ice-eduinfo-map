@@ -138,13 +138,16 @@ export default defineConfig({
         // still exercises the CI webServer/retries/workers config (Section
         // E's orchestrator ruling) without also inheriting a Linux-only
         // workaround that doesn't apply on this machine.
-        ...(process.env.CI && process.platform === "linux"
-          ? {
-              launchOptions: {
-                args: ["--use-gl=angle", "--use-angle=swiftshader", "--ignore-gpu-blocklist"],
-              },
-            }
-          : {}),
+        launchOptions: {
+          args: [
+            // Chrome can give the closed frame that brings the buildings (src/lib/buildings/frame.ts)
+            // a process of its own. Its requests would then pass `page.route` by and go to VWorld.
+            "--disable-site-isolation-trials",
+            ...(process.env.CI && process.platform === "linux"
+              ? ["--use-gl=angle", "--use-angle=swiftshader", "--ignore-gpu-blocklist"]
+              : []),
+          ],
+        },
       },
     },
   ],

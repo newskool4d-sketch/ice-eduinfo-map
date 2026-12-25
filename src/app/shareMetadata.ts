@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * Share/SEO metadata shared by app/layout.tsx and app/about/page.tsx. Next.js
@@ -9,8 +10,7 @@ import { ACTIVE_PROFILE } from "@/lib/profiles";
  * one place (code review 2026-11-07 2차 #8).
  */
 const isIncheon = ACTIVE_PROFILE.id === "incheon";
-export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
-  || (isIncheon ? "https://ice-eduinfo-map.vercel.app" : "https://jb-edu-map.vercel.app");
+export const siteUrl = SITE_URL;
 export const siteTitle = isIncheon ? "인천 교육지도" : `${ACTIVE_PROFILE.province.shortName}교육지도`;
 export const shareTitle = isIncheon ? `${siteTitle} | 학교·교육통계 한눈에` : siteTitle;
 export const siteDescription = isIncheon

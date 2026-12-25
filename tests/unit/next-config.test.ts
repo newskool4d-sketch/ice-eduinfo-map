@@ -41,8 +41,16 @@ describe("contentSecurityPolicy()", () => {
   const directive = (policy: string, name: string) => policy.split("; ").find((part) => part.startsWith(`${name} `));
 
   it("allows eval only for the dev server", () => {
-    expect(directive(contentSecurityPolicy(false), "script-src")).toBe("script-src 'self' 'unsafe-inline'");
-    expect(directive(contentSecurityPolicy(true), "script-src")).toBe("script-src 'self' 'unsafe-inline' 'unsafe-eval'");
+    expect(directive(contentSecurityPolicy(false), "script-src")).toBe("script-src 'self' 'unsafe-inline' https://api.vworld.kr");
+    expect(directive(contentSecurityPolicy(true), "script-src")).toBe("script-src 'self' 'unsafe-inline' 'unsafe-eval' https://api.vworld.kr");
+  });
+
+  // The building data come as a script inside a srcdoc frame, which inherits this policy
+  // (src/lib/buildings/frame.ts). Any other site in a frame stays forbidden.
+  it("lets no other site into a frame", () => {
+    expect(directive(contentSecurityPolicy(false), "frame-src")).toBeUndefined();
+    expect(directive(contentSecurityPolicy(false), "child-src")).toBeUndefined();
+    expect(directive(contentSecurityPolicy(false), "default-src")).toBe("default-src 'self'");
   });
 
   it("names VWorld as the only outside origin", () => {

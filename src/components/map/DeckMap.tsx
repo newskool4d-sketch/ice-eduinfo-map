@@ -54,6 +54,9 @@ import type { School } from "@/lib/schools/types";
 import { readEmdPref, writeEmdPref } from "@/components/map/emdPref";
 import { CONTROLLER, VIEW_LIMITS } from "@/components/map/camera";
 import { makeBuildingLayer } from "./layers/buildingLayer";
+import { askInFrame } from "@/lib/buildings/frame";
+import { buildingSource } from "@/lib/buildings/vworld";
+import { SITE_URL, VWORLD_KEY } from "@/lib/site";
 import { buildingsActive, scenePitch } from "./scene";
 import { useScene } from "./useScene";
 import {
@@ -151,12 +154,13 @@ function recordE2eEvent(event: JbmapEvent) {
   (window.__jbmap.events ??= []).push(event);
 }
 
-// NEXT_PUBLIC_* vars are inlined into the client bundle at build time, so
-// this never changes at runtime — no point re-reading it per render. Empty
-// string (Next.js's own behavior for an unset NEXT_PUBLIC_* var at runtime,
-// vs. simply undefined at build time) is treated the same as "no key" by
-// every `VWORLD_KEY &&` gate below.
-const VWORLD_KEY = process.env.NEXT_PUBLIC_VWORLD_KEY;
+/**
+ * The visitor's browser asks VWorld for the buildings, as it does for the basemap. Our
+ * server used to (/api/buildings), but on 2026-12-24 the upstream project found VWorld
+ * refusing the servers of newly made Vercel deployments (docs/INCHEON_BUILDINGS.md).
+ * Without a key there are no buildings.
+ */
+const BUILDINGS = VWORLD_KEY ? buildingSource({ key: VWORLD_KEY, domain: SITE_URL, ask: askInFrame }) : null;
 
 /** Task C — shown under the "배경 지도" MapOverlay control while the basemap is not `off`. No "기준일" word, no date string — those two specifically break e2e/closed-schools.spec.ts's footer-source assertions and tests/components/Footer.test.tsx's 기준일 count (see task-C-brief.md). */
 const BASEMAP_ATTRIBUTION = "배경지도 © 국토교통부 브이월드(VWorld)";
@@ -1008,11 +1012,12 @@ export default function DeckMap({
   const emdFc = useEmdBoundaries(selectedCode, emdEnabled);
 
   const buildingsVisible =
-    buildingsEnabled && buildingsActive(scene, zoom, mobile);
+    buildingsEnabled && BUILDINGS !== null && buildingsActive(scene, zoom, mobile);
   const buildingLayer = useMemo(
     () =>
-      buildingsVisible
+      buildingsVisible && BUILDINGS
         ? makeBuildingLayer({
+            source: BUILDINGS,
             mobile,
             issueActive: !!issueModel,
             retry: buildingRetry,
@@ -1526,7 +1531,7 @@ export default function DeckMap({
             <button type="button" onClick={() => setBasemapRetry((n) => n + 1)}>배경지도 다시 불러오기</button>
           </div>
         )}
-        {scene === "city" && (
+        {scene === "city" && BUILDINGS && (
           <div
             className="max-w-full rounded border border-line bg-surface/90 px-2 py-1 text-[10px] text-ink-muted"
             role="status"
