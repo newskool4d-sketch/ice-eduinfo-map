@@ -57,6 +57,7 @@ import { makeBuildingLayer } from "./layers/buildingLayer";
 import { askInFrame } from "@/lib/buildings/frame";
 import { buildingSource } from "@/lib/buildings/vworld";
 import { SITE_URL, VWORLD_KEY } from "@/lib/site";
+import { afterFilterUpdate } from "@/lib/state/filterHistory";
 import { buildingsActive, scenePitch } from "./scene";
 import { useScene } from "./useScene";
 import {
@@ -951,7 +952,7 @@ export default function DeckMap({
         { value: "dots", label: "점" },
       ],
       onChange: (value) => {
-        void setSchoolChart(value as "auto" | "columns" | "dots");
+        afterFilterUpdate(() => { void setSchoolChart(value as "auto" | "columns" | "dots"); });
       },
     });
     items.push({

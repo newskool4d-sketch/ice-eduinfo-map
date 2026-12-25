@@ -2,10 +2,12 @@
 
 import type { MapMetricSpec } from "@/lib/mapMetrics";
 import { chartValueText } from "@/lib/schools/chart";
-import type { School } from "@/lib/schools/types";
+import type { School, SchoolsFile } from "@/lib/schools/types";
 import type { SchoolFilters } from "@/lib/schools/filter";
 import { REGION_CODES, REGION_UNIT, regionName, type RegionCode } from "@/lib/geo/regions";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
+import { conditionsText, schoolCsv } from "@/lib/export";
+import PanelActions from "./PanelActions";
 import {
   SCHOOL_LEVEL_COLORS,
   SCHOOL_LEVEL_LABELS,
@@ -131,6 +133,9 @@ export default function SchoolExplorer({
   schools,
   filters,
   onFilters,
+  onReset,
+  file,
+  issueTitle,
   selectedSchoolId,
   onSelect,
   selectedSchool,
@@ -141,6 +146,12 @@ export default function SchoolExplorer({
   schools: School[];
   filters: SchoolFilters;
   onFilters: (filters: SchoolFilters) => void;
+  /** Clears every filter in one step. */
+  onReset: () => void;
+  /** Dates and sources for the CSV. */
+  file: SchoolsFile;
+  /** An open education issue limits the list; the CSV has to say so. */
+  issueTitle?: string;
   selectedSchoolId: string | null;
   onSelect: (id: string | null) => void;
   selectedSchool: School | null;
@@ -184,7 +195,7 @@ export default function SchoolExplorer({
             onChange={(event) =>
               onFilters({ ...filters, name: event.target.value })
             }
-            placeholder="학교 이름을 입력하세요"
+            placeholder="학교 이름 또는 초성(예: ㅅㅈㅊ)"
             className="mt-1.5 h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-accent"
           />
         </label>
@@ -237,14 +248,18 @@ export default function SchoolExplorer({
         </p>
         <button
           type="button"
-          onClick={() =>
-            onFilters({ name: "", level: "all", regionCode: null })
-          }
+          onClick={onReset}
           className="shrink-0 rounded px-1 py-2 underline"
         >
           초기화
         </button>
       </div>
+      <PanelActions
+        csvLabel="목록 CSV 저장"
+        filename={`${ACTIVE_PROFILE.province.shortName}_학교목록_${file.referenceDate.stats}.csv`}
+        csv={() => schoolCsv(schools, file, conditionsText(filters, issueTitle))}
+        disabled={schools.length === 0}
+      />
       {schools.length === 0 ? (
         <div className="space-y-2 py-8 text-center text-sm text-ink-muted">
           <p>검색 조건에 맞는 학교가 없습니다.</p>

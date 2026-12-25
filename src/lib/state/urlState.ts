@@ -11,9 +11,11 @@
  */
 "use client";
 
-import { parseAsStringLiteral, useQueryStates } from "nuqs";
+import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 
 import { ISSUE_IDS, ISSUE_METRICS, issueById, resolveIssueMetric } from "../issues/registry";
+import type { SchoolFilters } from "../schools/filter";
+import { afterFilterUpdate, trackFilterUpdate } from "./filterHistory";
 
 import { ACTIVE_PROFILE } from "../profiles";
 export type MapPanelView = "schools" | "issues" | "statistics" | "trends";
@@ -42,6 +44,9 @@ export const regionParser = parseAsStringLiteral(REGION_CODES);
 
 /** Shared by useMapQuery() and tests/unit/urlState.test.ts's createLoader() check. */
 export const mapQueryParsers = {
+  /** The school search. In the URL so that a copied link, a refresh and Back keep it. */
+  q: parseAsString.withDefault(""),
+  schoolLevel: parseAsStringLiteral(["all", "elem", "mid", "high", "special"] as const).withDefault("all"),
   indicator: indicatorParser,
   region: regionParser,
   view: parseAsStringLiteral(MAP_VIEWS).withDefault("schools"),
@@ -53,6 +58,12 @@ export const mapQueryParsers = {
 };
 
 export interface MapQuery {
+  search: string;
+  schoolLevel: SchoolFilters["level"];
+  setSearch: (name: string) => void;
+  setSchoolLevel: (level: SchoolFilters["level"]) => void;
+  /** Clears the search, the school level and the district in one step, which one Back undoes. */
+  resetFilters: () => void;
   view: MapPanelView;
   compareRegion: RegionCode | null;
   issueLevel: "elem" | "mid" | "high";
@@ -88,13 +99,22 @@ export interface MapQuery {
  * drilling of the setters is needed.
  */
 export function useMapQuery(): MapQuery {
-  const [{ indicator, region, view, issue, issueMetric, compareRegion, issueLevel, zeroEntrants }, setQuery] = useQueryStates(mapQueryParsers, {
+  const [{ q, schoolLevel, indicator, region, view, issue, issueMetric, compareRegion, issueLevel, zeroEntrants }, setQuery] = useQueryStates(mapQueryParsers, {
     history: "replace",
     shallow: true,
   });
 
   const definition = issueById(issue);
+  // A search belongs to the topic it was typed under: opening, switching or leaving an issue starts a new one.
+  const newTopic = (id: string | undefined) => (id !== definition?.id ? { q: null, schoolLevel: null } : {});
   return {
+    search: q,
+    schoolLevel,
+    setSearch(name) { trackFilterUpdate(setQuery({ q: name })); },
+    setSchoolLevel(level) { trackFilterUpdate(setQuery({ schoolLevel: level })); },
+    resetFilters() {
+      afterFilterUpdate(() => { void setQuery({ q: null, schoolLevel: null, region: null, compareRegion: null }, { history: "push" }); });
+    },
     view,
     // Only an open issue has a control to clear the comparison, so a shared link
     // carrying compareRegion without one must not leave an outline on the map.
@@ -110,12 +130,16 @@ export function useMapQuery(): MapQuery {
     // leaving the issues view or switching/closing the issue clears it — otherwise
     // the map keeps highlighting it with no control left to clear it.
     setView(next, history = "push") {
-      void setQuery({ view: next, ...(next !== "issues" ? { compareRegion: null } : {}) }, { history });
+      const update = () => { void setQuery({ view: next, ...(next !== "issues" ? { compareRegion: null } : {}) }, { history }); };
+      if (history === "push") afterFilterUpdate(update);
+      else update();
     },
     setIssue(id, metric) {
       const next = issueById(id);
-      void setQuery({ view: "issues", issue: next?.id ?? null, issueMetric: next ? resolveIssueMetric(next, metric ?? null) : null,
-        ...(next?.id !== definition?.id ? { compareRegion: null } : {}) }, { history: "push" });
+      afterFilterUpdate(() => {
+        void setQuery({ view: "issues", issue: next?.id ?? null, issueMetric: next ? resolveIssueMetric(next, metric ?? null) : null,
+          ...(next?.id !== definition?.id ? { compareRegion: null } : {}), ...newTopic(next?.id) }, { history: "push" });
+      });
     },
     setIssueMetric(metric) {
       if (definition) void setQuery({ issueMetric: resolveIssueMetric(definition, metric) });
@@ -123,7 +147,7 @@ export function useMapQuery(): MapQuery {
     indicatorId: indicator,
     regionCode: region,
     setIndicator(id) {
-      void setQuery({ indicator: id, issue: null, issueMetric: null, compareRegion: null });
+      void setQuery({ indicator: id, issue: null, issueMetric: null, compareRegion: null, ...newTopic(undefined) });
     },
     setRegion(code) {
       // History semantics (fix round 1, review finding #2): only a
@@ -137,7 +161,9 @@ export function useMapQuery(): MapQuery {
       // destructure above, so this always compares against the selection
       // being replaced, not a stale snapshot.
       const history = code === null || region === null ? "push" : "replace";
-      void setQuery({ region: code, ...(!code || code === compareRegion ? { compareRegion: null } : {}) }, { history });
+      const update = () => { void setQuery({ region: code, ...(!code || code === compareRegion ? { compareRegion: null } : {}) }, { history }); };
+      if (history === "push") afterFilterUpdate(update);
+      else update();
     },
   };
 }

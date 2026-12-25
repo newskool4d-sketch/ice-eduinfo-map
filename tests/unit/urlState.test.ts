@@ -54,6 +54,13 @@ describe("region URL param", () => {
   });
 });
 
+describe("school search in the URL", () => {
+  it("reads the words and the level, and ignores a level that does not exist", () => {
+    expect(loadMapQuery(`?q=${encodeURIComponent("신정 초")}&schoolLevel=elem`)).toMatchObject({ q: "신정 초", schoolLevel: "elem" });
+    expect(loadMapQuery("?schoolLevel=kindergarten")).toMatchObject({ q: "", schoolLevel: "all" });
+  });
+});
+
 describe("indicator + region together", () => {
   it("parses both independently from the same URL", () => {
     const result = loadMapQuery(`?indicator=schools_total&region=${REGION_CODES[0]}`);

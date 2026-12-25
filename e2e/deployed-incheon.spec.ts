@@ -7,7 +7,7 @@ import { deployedProfile } from "./deployed-profile";
 // the committed public/data/incheon package, not literals, so a data refresh
 // does not silently break this check (code review round 3).
 // Run: DEPLOYMENT_URL=https://ice-eduinfo-map.vercel.app npx playwright test e2e/deployed-incheon.spec.ts
-// The city scene calls the building API (VWorld key quota): run it once per deploy.
+// The city scene asks VWorld for real building tiles (key quota): run it once per deploy.
 const data = (name: string) => JSON.parse(readFileSync(`public/data/incheon/${name}`, "utf8"));
 const SCHOOL_ID = "kedi:233021302"; // 인천신정초등학교, Songdo (inside building coverage)
 
@@ -24,9 +24,15 @@ test("deployed Incheon map: figures, building tiles, school selection, mobile an
     .find((row: { regionCode: string; level?: string }) => row.regionCode === "28000" && row.level === undefined).value as number;
 
   const errors: string[] = [];
+  let tiles = 0;
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => { if (/Content Security Policy/i.test(message.text())) errors.push(message.text().slice(0, 200)); });
   page.on("response", (response) => {
-    if (response.url().includes("/api/buildings/") && response.status() >= 400) errors.push(`Building API ${response.status()}`);
+    // The visitor's browser asks VWorld itself since 2026-12-25; our server must not be needed.
+    if (response.url().includes("/api/buildings/")) errors.push("asked our server for buildings");
+    if (!response.url().startsWith("https://api.vworld.kr/req/data")) return;
+    if (response.status() >= 400) errors.push(`Building source ${response.status()}`);
+    else tiles++;
   });
 
   // Province figures match the committed package.
@@ -39,6 +45,11 @@ test("deployed Incheon map: figures, building tiles, school selection, mobile an
   await expect(page.getByLabel("선택한 학교").getByRole("heading", { name: school!.name })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/건물 조회:/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/일부 건물 정보를 불러오지 못했습니다/)).toHaveCount(0);
+  expect(tiles).toBeGreaterThan(0);
+
+  // A link keeps the search (2026-12-25).
+  await page.goto(`${site}/?scene=flat&q=${encodeURIComponent("신정")}&schoolLevel=elem`);
+  await expect(page.getByTestId("school-result-count")).toContainText("검색 결과 1개", { timeout: 30_000 });
 
   // Mobile: same selection, no horizontal scroll.
   await page.setViewportSize({ width: 390, height: 844 });
