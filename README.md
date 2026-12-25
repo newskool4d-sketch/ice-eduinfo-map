@@ -80,7 +80,7 @@ NEXT_PUBLIC_EDU_MAP_PROFILE=<지역ID> npm run dev
 
 ## CI
 
-GitHub Actions(`.github/workflows/ci.yml`)가 push/PR마다 데이터 검증(`data:validate`)·typecheck·lint·단위 테스트·build를 `build` 잡에서, e2e(Playwright)를 이어지는 `e2e` 잡에서 실행합니다. 배포본인 인천 프로필은 `build-incheon`(자료 검증 `data:validate:incheon`·typecheck·build)과 `e2e-incheon`(`e2e/incheon-*.spec.ts` 전체와 모바일·터치 스펙)에서 따로 검사합니다. 첫 푸시 시 GitHub Actions 로그를 확인하세요 (원격 저장소 연결 후 첫 실행).
+GitHub Actions(`.github/workflows/ci.yml`)가 push/PR마다 데이터 검증(`data:validate`)·typecheck·lint·단위 테스트·build를 `build` 잡에서, e2e(Playwright)를 이어지는 `e2e` 잡에서 실행합니다. 배포본인 인천 프로필은 `build-incheon`(자료 검증 `data:validate:incheon`·typecheck·build)과 `e2e-incheon`(`e2e/incheon-*.spec.ts` 전체와 모바일·터치 스펙)에서 따로 검사합니다. `closed-frame`은 건물 자료를 받는 격리된 iframe이 이 사이트의 CSP 아래에서 동작하는지 Firefox와 WebKit(Safari 엔진)에서 확인합니다. 첫 푸시 시 GitHub Actions 로그를 확인하세요 (원격 저장소 연결 후 첫 실행).
 
 ## 배포 (Vercel)
 
