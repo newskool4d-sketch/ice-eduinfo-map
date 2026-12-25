@@ -113,6 +113,8 @@ export function useMapQuery(): MapQuery {
     setSearch(name) { trackFilterUpdate(setQuery({ q: name })); },
     setSchoolLevel(level) { trackFilterUpdate(setQuery({ schoolLevel: level })); },
     resetFilters() {
+      // Nothing to clear: another entry would only make Back seem dead.
+      if (!q && schoolLevel === "all" && !region) return;
       afterFilterUpdate(() => { void setQuery({ q: null, schoolLevel: null, region: null, compareRegion: null }, { history: "push" }); });
     },
     view,

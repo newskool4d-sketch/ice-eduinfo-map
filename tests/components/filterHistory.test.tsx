@@ -95,6 +95,9 @@ describe("the search in the address", () => {
     expect(entries()).toHaveLength(1);
     expect(entries()[0].history).toBe("push");
     expect([...entries()[0].url.keys()]).toEqual([]);
+    // With nothing left to clear, no entry is added that Back would have to go through.
+    await press("reset", 200);
+    expect(entries()).toHaveLength(1);
   });
 
   it("starts anew with another topic, but stays with another indicator or district", async () => {

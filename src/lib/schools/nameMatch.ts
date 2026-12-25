@@ -26,7 +26,7 @@ function follows(keys: string, units: readonly string[], at: number): boolean {
   if (!unit) return false;
   if (unit.startsWith(keys)) return true;
   if (keys.startsWith(unit) && follows(keys.slice(unit.length), units, at + 1)) return true;
-  return keys[0] === unit[0] && follows(keys.slice(1), units, at + 1);
+  return unit.length > 1 && keys[0] === unit[0] && follows(keys.slice(1), units, at + 1);
 }
 
 /** How the long endings of school names are shortened, where that is not simply the start of the name. */

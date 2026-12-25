@@ -63,6 +63,10 @@ describe("학교 탐색 필터", () => {
     it("keeps to names that contain the words as typed, as long as there are any", () => {
       expect(find("인천고")).toEqual(["인천고등학교"]);
     });
+    it("answers at once for a long name of digits that does not fit", () => {
+      const digits = [school("d", "1".repeat(60), "52110", "elem")];
+      expect(filterSchools(digits, { name: `${"1".repeat(59)}2`, regionCode: null, level: "all" })).toEqual([]);
+    });
     it("shows every school for an empty search", () => {
       expect(find("  ")).toHaveLength(names.length);
     });
