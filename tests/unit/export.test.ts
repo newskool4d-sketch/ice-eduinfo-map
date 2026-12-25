@@ -60,5 +60,9 @@ describe("Incheon files", () => {
     expect(rows.slice(1).reduce((sum, row) => sum + Number(row["학생수(명)"]), 0)).toBe(297660);
     expect(Object.keys(rows[0]).filter((name) => /\((명|교|학급|명\/학급|명\/교원|%)\)$/.test(name))).toHaveLength(8);
     expect(Object.values(rows[4]).every((cell) => cell !== "")).toBe(true);
+    // 555 main schools here, 562 records in the list of schools: the file has to say why.
+    expect(rows[0]["학교수(교)"]).toBe("555");
+    expect(rows[0]["안내"]).toContain("본교만 세고(분교 제외)");
+    expect(rows[0]["안내"]).toContain("휴직 포함, 강사 제외");
   });
 });

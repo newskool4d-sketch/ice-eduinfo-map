@@ -29,11 +29,15 @@ export function toCsv(rows: CsvCell[][]): string {
 const round = (value: number | null | undefined) => (value == null ? null : Math.round(value * 100) / 100);
 const ratio = (a: number | null, b: number | null) => (a !== null && b ? round(a / b) : null);
 
+const INCHEON = ACTIVE_PROFILE.id === "incheon";
 const LIMITS = [
-  ACTIVE_PROFILE.id === "incheon" ? "인천광역시교육청 공식 배포 자료가 아닙니다." : "",
+  INCHEON ? "인천광역시교육청 공식 배포 자료가 아닙니다." : "",
   ACTIVE_PROFILE.excludedSchools ?? "",
+  INCHEON ? "교원은 정규·기간제 합계(휴직 포함, 강사 제외)입니다." : "",
   "빈 칸은 자료 없음 또는 계산 불가이며 0이 아닙니다.",
 ].filter(Boolean).join(" ");
+/** Totals of a district: the number of schools leaves out the branches whose pupils are counted. */
+const COUNTED = "학교수와 소규모학교는 본교만 세고(분교 제외), 학생·학급·교원은 분교를 포함합니다.";
 
 /** "학교명 '신정' · 초등학교 · 연수구", or "전체". */
 export function conditionsText({ name, level, regionCode }: SchoolFilters, topic?: string): string {
@@ -71,7 +75,7 @@ export function regionCsv(bundle: Pick<DataBundle, "indicators" | "series" | "ma
     ...[PROVINCE_CODE, ...REGION_CODES].map((code): CsvCell[] => [
       code === PROVINCE_CODE ? `${ACTIVE_PROFILE.province.shortName} 전체` : regionName(code), code,
       ...values.map((map) => round(map.get(code))),
-      unique(files.map((file) => file.referenceDate)), geographyDate ?? "", unique(files.map((file) => file.source.name)), unique(files.map((file) => file.source.url)), LIMITS,
+      unique(files.map((file) => file.referenceDate)), geographyDate ?? "", unique(files.map((file) => file.source.name)), unique(files.map((file) => file.source.url)), `${COUNTED} ${LIMITS}`,
     ]),
   ]);
 }
