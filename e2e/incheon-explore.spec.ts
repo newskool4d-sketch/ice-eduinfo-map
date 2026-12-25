@@ -14,6 +14,11 @@ async function open(page: Page, address: string) {
   await expect(page.locator('[data-labels-ready="true"]')).toBeAttached({ timeout: 20000 });
 }
 const count = (page: Page) => page.getByTestId("school-result-count");
+/** Whether every building tile on the screen has arrived. */
+const buildingsLoaded = (page: Page) => page.evaluate(() => {
+  const layers = (window.__jbmap!.deck.props.layers as unknown as { id: string; isLoaded: boolean }[]).flat().filter((layer) => layer?.id?.startsWith("buildings-"));
+  return layers.length > 0 && layers.every((layer) => layer.isLoaded);
+});
 const search = (page: Page) => page.getByRole("searchbox", { name: "학교명 검색" });
 
 /** School dots on the screen that nothing covers, with their place in the window. */
@@ -170,12 +175,12 @@ test("buildings that fail can be asked for again, and only those", async ({ page
   await expect(problem).toHaveCount(0);
   await expect(page.getByText(/건물 조회:/)).toBeVisible();
   // What has arrived stays: another look at the same place asks nothing.
-  await page.waitForTimeout(500);
+  await expect.poll(() => buildingsLoaded(page)).toBe(true);
   const settled = asked;
   await page.getByText("지도 설정", { exact: true }).click();
   await page.getByRole("radio", { name: "평면", exact: true }).click();
   await page.getByRole("radio", { name: "입체 현황판" }).click();
   await expect(page.getByText(/건물 조회:/)).toBeVisible();
-  await page.waitForTimeout(500);
+  await expect.poll(() => buildingsLoaded(page)).toBe(true);
   expect(asked).toBe(settled);
 });

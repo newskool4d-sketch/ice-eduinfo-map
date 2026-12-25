@@ -111,5 +111,7 @@ test("an unknown address gets a Korean page with a way back", async ({ page }) =
   await expect(page.getByRole("heading", { name: "페이지를 찾을 수 없습니다" })).toBeVisible();
   // Under the Jeonbuk profile requireIncheon() skips the rest, as in every spec here.
   await page.getByRole("link", { name: /지도로 돌아가기/ }).click();
+  // The 404 page has a <main> too, and requireIncheon() would take it for the map's.
+  await expect(page.getByRole("heading", { name: "페이지를 찾을 수 없습니다" })).toHaveCount(0);
   await ready(page);
 });
