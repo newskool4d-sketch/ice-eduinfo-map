@@ -45,9 +45,16 @@ describe("Incheon files", () => {
     expect(school).toMatchObject({ 학교급: "고등학교", "군·구": "계양구", "본교·분교": "본교", "학생수(명)": "548", "학급당 학생수(명)": "23.83", "교원 1인당 학생수(명)": "10.34", "통계 기준일": "2026-04-01", "적용 조건": conditions });
     expect(school["안내"]).toContain("공식 배포 자료가 아닙니다");
     expect(school["안내"]).toContain("각종학교");
+    expect(school["안내"]).toContain("교육청 학교현황과 차이");
     // Closed-for-now branches report 0 pupils and 0 classes: there is no ratio to give.
     const branch = rows.find((row) => row["학교명"] === "인천삼목초등학교장봉분교장")!;
     expect(branch).toMatchObject({ "본교·분교": "분교", "학생수(명)": "0", "학급당 학생수(명)": "", "교원 1인당 학생수(명)": "" });
+    // 16 places were added from 학교알리미 (manifest.json lists it as a source of its own).
+    expect(school).toMatchObject({ "위치 출처": "전국 학교 위치 표준데이터", "위치 기준일": "2026-03-20" });
+    const added = rows.filter((row) => row["위치 출처"].startsWith("학교알리미"));
+    expect(added).toHaveLength(16);
+    expect(added.find((row) => row["학교명"] === "인천혜광학교")).toMatchObject({ "위치 기준일": "2026-09-23 확인", "위도": "37.4795402483" });
+    expect(added.every((row) => row["위치 출처 주소"].startsWith("https://www.schoolinfo.go.kr/"))).toBe(true);
   });
 
   it("puts all eight indicators of the eleven districts beside the whole of Incheon", async () => {

@@ -33,7 +33,7 @@ const INCHEON = ACTIVE_PROFILE.id === "incheon";
 const LIMITS = [
   INCHEON ? "인천광역시교육청 공식 배포 자료가 아닙니다." : "",
   ACTIVE_PROFILE.excludedSchools ?? "",
-  INCHEON ? "교원은 정규·기간제 합계(휴직 포함, 강사 제외)입니다." : "",
+  INCHEON ? "학생수는 KESS 기준이며 교육청 학교현황과 차이가 있는 학교가 있습니다. 교원은 정규·기간제 합계(휴직 포함, 강사 제외)입니다." : "",
   "빈 칸은 자료 없음 또는 계산 불가이며 0이 아닙니다.",
 ].filter(Boolean).join(" ");
 /** Totals of a district: the number of schools leaves out the branches whose pupils are counted. */
@@ -52,14 +52,19 @@ export function conditionsText({ name, level, regionCode }: SchoolFilters, topic
 /** One row per school, in the order of the list. */
 export function schoolCsv(schools: readonly School[], file: SchoolsFile, conditions: string): string {
   const { stats, location } = file.source;
+  // Some places do not come from the standard data: their row has to name its own source.
+  const place = ({ lat, lng, locationSource }: School): CsvCell[] =>
+    lat === null || lng === null ? ["위치 자료 없음", "", ""]
+      : locationSource ? [INCHEON ? "학교알리미 보완 좌표(좌표 기준일 미확인)" : "학교 공식 위치 안내", `${locationSource.verifiedAt} 확인`, locationSource.url]
+      : [location.name, location.referenceDate, location.url];
   return toCsv([
     ["학교명", "학교급", REGION_UNIT, "본교·분교", "학생수(명)", "학급수(학급)", "교원수(명)", "학급당 학생수(명)", "교원 1인당 학생수(명)",
-      "소규모학교(본교 중 학생 60명 이하, 이 지도의 기준)", "위도", "경도", "KEDI 코드", "통계 기준일", "출처", "출처 주소", "적용 조건", "안내"],
+      "소규모학교(본교 중 학생 60명 이하, 이 지도의 기준)", "KEDI 코드", "통계 기준일", "통계 출처", "통계 출처 주소", "위도", "경도", "위치 출처", "위치 기준일", "위치 출처 주소", "적용 조건", "안내"],
     ...schools.map((school): CsvCell[] => [
       school.name, SCHOOL_LEVEL_NAMES[school.level], regionName(school.regionCode as RegionCode), school.branch ? "분교" : "본교",
       school.students, school.classes, school.teachers, ratio(school.students, school.classes), ratio(school.students, school.teachers),
-      school.small && !school.branch ? "해당" : "해당 없음", school.lat, school.lng, school.kediCode ?? "",
-      file.referenceDate.stats, `${stats.name} / 위치: ${location.name}`, `${stats.url} / ${location.url}`, conditions, LIMITS,
+      school.small && !school.branch ? "해당" : "해당 없음", school.kediCode ?? "",
+      file.referenceDate.stats, stats.name, stats.url, school.lat, school.lng, ...place(school), conditions, LIMITS,
     ]),
   ]);
 }
